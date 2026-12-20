@@ -181,6 +181,8 @@ if len(filtered_df) >= 20:
         st.plotly_chart(fig_reg, use_container_width=True)
         top_pos = res_df.iloc[0]
         st.info(f"建模结论：{top_pos['feature']} 对薪资正向溢价最高，约 {top_pos['impact_pct']:.1f}%。")
+        with st.expander("查看回归模型详细系数表"):
+          st.dataframe(res_df, use_container_width=True)
 
 st.markdown("**KMeans 岗位聚类薪资分布对比（当前筛选样本）**")
 if len(filtered_df) > 0 and 'cluster' in filtered_df.columns:
@@ -207,3 +209,34 @@ st.download_button(
     file_name='filtered_jobs.csv',
     mime='text/csv'
 )
+st.divider()
+st.subheader("🎯 薪资预测器（基于历史样本估算）")
+
+p_col1, p_col2, p_col3 = st.columns(3)
+with p_col1:
+    pred_city = st.selectbox("目标城市", sorted(df['workCity'].dropna().unique()))
+with p_col2:
+    pred_edu = st.selectbox("学历要求", sorted(df['education'].dropna().unique()) if 'education' in df.columns else ["本科及以上"])
+with p_col3:
+    pred_skills = st.multiselect("掌握技能", all_unique_skills, default=["SQL", "Python"])
+
+base_mean = df['avg_salary'].mean()
+city_mean = df[df['workCity'] == pred_city]['avg_salary'].mean() if pred_city in df['workCity'].values else base_mean
+edu_ratio = 1.0
+if 'education' in df.columns and pred_edu:
+    edu_mean = df[df['education'] == pred_edu]['avg_salary'].mean()
+    if not pd.isna(edu_mean):
+        edu_ratio = edu_mean / base_mean
+skill_bonus = 1.0
+for sk in pred_skills:
+    has_col = f"has_{sk}"
+    if has_col in df.columns:
+        m1 = df[df[has_col] == 1]['avg_salary'].mean()
+        m0 = df[df[has_col] == 0]['avg_salary'].mean()
+        if not pd.isna(m1) and not pd.isna(m0) and m0 > 0:
+            skill_bonus *= (m1 / m0) ** 0.5
+
+pred_salary = city_mean * edu_ratio * skill_bonus
+pred_salary = max(6000, min(pred_salary, 60000))
+st.metric("预估市场月薪", f"¥{pred_salary:,.0f}")
+st.caption("注：预测基于历史样本均值比例推算，仅作参考。")
