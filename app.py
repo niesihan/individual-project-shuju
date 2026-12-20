@@ -1,14 +1,49 @@
 import streamlit as st
 import pandas as pd
+import numpy as np
 import plotly.express as px
 import ast
 from pathlib import Path
 
 st.set_page_config(page_title="数据分析岗求职导航看板", layout="wide")
 st.title("📊 数据分析岗求职导航看板")
-st.markdown("基于真实招聘数据的技能与薪资可视化分析")
+st.markdown("基于真实招聘数据的技能与薪资深度分析与建模（省份→城市两级联动）")
 
 DATA_PATH = Path(__file__).resolve().parent / "data" / "cleaned_jobs.csv"
+
+PROVINCE_TO_CITIES = {
+    "北京": ["北京"], "上海": ["上海"], "天津": ["天津"], "重庆": ["重庆"],
+    "浙江": ["杭州","宁波","温州","嘉兴","湖州","绍兴","金华","衢州","舟山","台州","丽水"],
+    "江苏": ["南京","无锡","徐州","常州","苏州","南通","连云港","淮安","盐城","扬州","镇江","泰州","宿迁"],
+    "广东": ["广州","韶关","深圳","珠海","汕头","佛山","江门","湛江","茂名","肇庆","惠州","梅州","汕尾","河源","阳江","清远","东莞","中山","潮州","揭阳","云浮"],
+    "四川": ["成都","自贡","攀枝花","泸州","德阳","绵阳","广元","遂宁","内江","乐山","南充","眉山","宜宾","广安","达州","雅安","巴中","资阳"],
+    "湖北": ["武汉","黄石","十堰","宜昌","襄阳","鄂州","荆门","孝感","荆州","黄冈","咸宁","随州","恩施"],
+    "陕西": ["西安","铜川","宝鸡","咸阳","渭南","延安","汉中","榆林","安康","商洛"],
+    "湖南": ["长沙","株洲","湘潭","衡阳","邵阳","岳阳","常德","张家界","益阳","郴州","永州","怀化","娄底","湘西"],
+    "河南": ["郑州","开封","洛阳","平顶山","安阳","鹤壁","新乡","焦作","濮阳","许昌","漯河","三门峡","南阳","商丘","信阳","周口","驻马店"],
+    "山东": ["济南","青岛","淄博","枣庄","东营","烟台","潍坊","济宁","泰安","威海","日照","临沂","德州","聊城","滨州","菏泽"],
+    "安徽": ["合肥","芜湖","蚌埠","淮南","马鞍山","淮北","铜陵","安庆","黄山","滁州","阜阳","宿州","六安","亳州","池州","宣城"],
+}
+PROVINCE_TO_CITIES.update({
+    "福建": ["福州","厦门","莆田","三明","泉州","漳州","南平","龙岩","宁德"],
+    "江西": ["南昌","景德镇","萍乡","九江","新余","鹰潭","赣州","吉安","宜春","抚州","上饶"],
+    "辽宁": ["沈阳","大连","鞍山","抚顺","本溪","丹东","锦州","营口","阜新","辽阳","盘锦","铁岭","朝阳","葫芦岛"],
+    "吉林": ["长春","吉林","四平","辽源","通化","白山","松原","白城","延边"],
+    "黑龙江": ["哈尔滨","齐齐哈尔","鸡西","鹤岗","双鸭山","大庆","伊春","佳木斯","七台河","牡丹江","黑河","绥化","大兴安岭"],
+    "云南": ["昆明","曲靖","玉溪","保山","昭通","丽江","普洱","临沧","楚雄","红河","文山","西双版纳","大理","德宏","怒江","迪庆"],
+    "贵州": ["贵阳","六盘水","遵义","安顺","毕节","铜仁","黔西南","黔东南","黔南"],
+    "广西": ["南宁","柳州","桂林","梧州","北海","防城港","钦州","贵港","玉林","百色","贺州","河池","来宾","崇左"],
+    "甘肃": ["兰州","嘉峪关","金昌","白银","天水","武威","张掖","平凉","酒泉","庆阳","定西","陇南","临夏","甘南"],
+    "海南": ["海口","三亚","三沙","儋州"],
+    "山西": ["太原","大同","阳泉","长治","晋城","朔州","晋中","运城","忻州","临汾","吕梁"],
+    "河北": ["石家庄","唐山","秦皇岛","邯郸","邢台","保定","张家口","承德","沧州","廊坊","衡水"],
+    "内蒙古": ["呼和浩特","包头","乌海","赤峰","通辽","鄂尔多斯","呼伦贝尔","巴彦淖尔","乌兰察布"],
+    "宁夏": ["银川","石嘴山","吴忠","固原","中卫"],
+    "青海": ["西宁","海东"],
+    "新疆": ["乌鲁木齐","克拉玛依","吐鲁番","哈密","昌吉","博尔塔拉","巴音郭楞","阿克苏","克孜勒苏","喀什","和田"],
+    "西藏": ["拉萨","日喀则","昌都","林芝","山南","那曲","阿里"],
+})
+CITY_TO_PROVINCE = {city: prov for prov, cities in PROVINCE_TO_CITIES.items() for city in cities}
 
 @st.cache_data
 def load_data():
@@ -17,37 +52,63 @@ def load_data():
         df['skills'] = df['skills'].apply(
             lambda x: ast.literal_eval(x) if isinstance(x, str) and x.startswith('[') else []
         )
+    skills_list = ["SQL", "Python", "Excel", "Tableau", "Power BI", "机器学习", "统计学"]
+    for s in skills_list:
+        df[f"has_{s}"] = df["skills"].apply(lambda x: 1 if s in x else 0)
+    df['province'] = df['workCity'].apply(lambda x: CITY_TO_PROVINCE.get(str(x).replace("市", ""), "其他"))
+    raw_path = Path(__file__).resolve().parent / "data" / "raw_jobs.csv"
+    if raw_path.exists():
+        raw = pd.read_csv(raw_path)
+        if 'education' in raw.columns:
+            df['education'] = raw['education'].values[:len(df)]
     return df
 
-try:
-    df = load_data()
-except Exception as e:
-    st.error(f"数据加载失败：{e}")
-    st.stop()
+df = load_data()
+st.sidebar.header("🔍 多维联动筛选")
+province_list = sorted(PROVINCE_TO_CITIES.keys())
+selected_provinces = st.sidebar.multiselect("① 选择省份", options=province_list)
 
-# 侧边栏筛选
-st.sidebar.header("筛选条件")
-city_list = df['workCity'].dropna().unique() if 'workCity' in df.columns else []
-city = st.sidebar.multiselect("选择城市", options=city_list)
+if selected_provinces:
+    available_cities = sorted(set(
+        c for p in selected_provinces for c in PROVINCE_TO_CITIES.get(p, [])
+    ) | set(df[df['province'].isin(selected_provinces)]['workCity'].dropna().unique()))
+else:
+    available_cities = sorted(set(df['workCity'].dropna().unique()) | set(CITY_TO_PROVINCE.keys()))
+selected_cities = st.sidebar.multiselect("② 选择城市", options=available_cities)
 
-edu_list = df['education'].dropna().unique() if 'education' in df.columns else []
-edu = st.sidebar.multiselect("选择学历", options=edu_list)
+edu_list = sorted(df['education'].dropna().unique()) if 'education' in df.columns else []
+selected_edu = st.sidebar.multiselect("③ 选择学历", options=edu_list)
+
+min_sal = int(df['avg_salary'].min())
+max_sal = int(df['avg_salary'].max())
+salary_range = st.sidebar.slider("④ 月均薪资范围 (元)", min_value=min_sal, max_value=max_sal, value=(min_sal, max_sal), step=1000)
+
+job_types = ["实习", "初级", "高级", "专家", "产品", "BI", "金融", "运营"]
+selected_types = st.sidebar.multiselect("⑤ 岗位类型关键词", options=job_types)
+
+all_unique_skills = ["SQL", "Python", "Excel", "Tableau", "Power BI", "机器学习", "统计学"]
+selected_skills = st.sidebar.multiselect("⑥ 必须包含的技能", options=all_unique_skills)
 
 filtered_df = df.copy()
-if city:
-    filtered_df = filtered_df[filtered_df['workCity'].isin(city)]
-if edu:
-    filtered_df = filtered_df[filtered_df['education'].isin(edu)]
+if selected_provinces:
+    filtered_df = filtered_df[filtered_df['province'].isin(selected_provinces)]
+if selected_cities:
+    filtered_df = filtered_df[filtered_df['workCity'].isin(selected_cities)]
+if selected_edu and 'education' in filtered_df.columns:
+    filtered_df = filtered_df[filtered_df['education'].isin(selected_edu)]
+filtered_df = filtered_df[(filtered_df['avg_salary'] >= salary_range[0]) & (filtered_df['avg_salary'] <= salary_range[1])]
+if selected_types:
+    pattern = "|".join(selected_types)
+    filtered_df = filtered_df[filtered_df['workName'].str.contains(pattern, na=False)]
+if selected_skills:
+    filtered_df = filtered_df[filtered_df['skills'].apply(lambda x: all(s in x for s in selected_skills))]
 
-st.markdown(f"**当前筛选结果：{len(filtered_df)} 条职位**")
-
-# ================= 原有核心可视化 =================
+st.markdown(f"### 当前筛选结果：**{len(filtered_df)}** 条职位")
 col1, col2 = st.columns(2)
-
 with col1:
     st.subheader("技能需求 TOP10")
-    if 'skills' in filtered_df.columns:
-        all_skills = filtered_df['skills'].explode().dropna()
+    all_skills = filtered_df['skills'].explode().dropna()
+    if len(all_skills) > 0:
         skill_counts = all_skills.value_counts().head(10).reset_index()
         skill_counts.columns = ['技能', '出现次数']
         fig1 = px.bar(skill_counts, x='出现次数', y='技能', orientation='h', color_discrete_sequence=['#1f77b4'])
@@ -56,46 +117,52 @@ with col1:
 
 with col2:
     st.subheader("不同城市的薪资分布")
-    if 'avg_salary' in filtered_df.columns:
+    if len(filtered_df) > 0:
         fig2 = px.box(filtered_df, x='workCity', y='avg_salary', color='workCity')
         st.plotly_chart(fig2, use_container_width=True)
-    else:
-        st.warning("未找到 avg_salary 字段")
 
-# ================= 新增：深度建模分析 =================
 st.divider()
-st.subheader("📈 深度建模分析")
+st.subheader("📈 深度建模分析（随筛选实时联动）")
+st.markdown("**各因素对薪资的量化影响（纯Numpy多元对数回归）**")
 
-model_file = Path(__file__).resolve().parent / "data" / "model_coefficients.csv"
-cluster_file = Path(__file__).resolve().parent / "data" / "cluster_summary.csv"
+if len(filtered_df) >= 20:
+    df_reg = filtered_df.dropna(subset=['avg_salary']).copy()
+    df_reg['log_salary'] = np.log(df_reg['avg_salary'])
+    skill_cols = [f"has_{s}" for s in all_unique_skills]
+    reg_features = [c for c in skill_cols if df_reg[c].nunique() > 1]
 
-try:
-    model_df = pd.read_csv(model_file)
-    fig_model = px.bar(
-        model_df.sort_values('impact_pct'),
-        x='impact_pct',
-        y='feature',
-        orientation='h',
-        color='impact_pct',
-        color_continuous_scale='RdBu',
-        title='各因素对薪资的量化影响（%）'
-    )
-    st.plotly_chart(fig_model, use_container_width=True)
-except Exception as e:
-    st.warning(f"建模结果暂未生成: {e}")
+    if 'education' in df_reg.columns and df_reg['education'].nunique() > 1:
+        df_edu = pd.get_dummies(df_reg['education'], prefix='edu', drop_first=True).astype(float)
+        df_reg = pd.concat([df_reg.reset_index(drop=True), df_edu.reset_index(drop=True)], axis=1)
+        reg_features += list(df_edu.columns)
 
-try:
-    cluster_df = pd.read_csv(cluster_file)
-    st.subheader("KMeans 岗位聚类薪资分布对比")
-    st.dataframe(cluster_df, use_container_width=True)
-    
-    if 'cluster' in filtered_df.columns:
-        fig_cluster = px.box(filtered_df, x='cluster', y='avg_salary', color='cluster', title='不同聚类群体的薪资分布')
-        st.plotly_chart(fig_cluster, use_container_width=True)
-except Exception as e:
-    st.warning(f"聚类结果暂未生成: {e}")
+    if df_reg['workCity'].nunique() > 1:
+        top_c = df_reg['workCity'].value_counts().head(5).index
+        tmp_city = df_reg['workCity'].apply(lambda x: x if x in top_c else 'Other')
+        df_city = pd.get_dummies(tmp_city, prefix='city', drop_first=True).astype(float)
+        df_reg = pd.concat([df_reg.reset_index(drop=True), df_city.reset_index(drop=True)], axis=1)
+        reg_features += list(df_city.columns)
 
-# ================= 底部明细表 =================
+    if len(reg_features) >= 1:
+        X_np = df_reg[reg_features].astype(float).values
+        y_np = df_reg['log_salary'].astype(float).values
+        X_const = np.column_stack([np.ones(X_np.shape[0]), X_np])
+        coefs = np.linalg.lstsq(X_const, y_np, rcond=None)[0][1:]
+        res_df = pd.DataFrame({'feature': reg_features, 'coef': coefs})
+        res_df['impact_pct'] = (np.exp(res_df['coef']) - 1) * 100
+        res_df = res_df.sort_values('impact_pct', ascending=False).head(10)
+        fig_reg = px.bar(res_df, x='impact_pct', y='feature', orientation='h',
+                         color='impact_pct', color_continuous_scale='RdBu',
+                         title='当前筛选样本下各因素对薪资的影响（%）')
+        st.plotly_chart(fig_reg, use_container_width=True)
+
+st.markdown("**KMeans 岗位聚类薪资分布对比（当前筛选样本）**")
+if len(filtered_df) > 0 and 'cluster' in filtered_df.columns:
+    dyn_cluster = filtered_df.groupby('cluster').agg(count=('avg_salary', 'count'), avg_salary=('avg_salary', 'mean')).reset_index()
+    st.dataframe(dyn_cluster, use_container_width=True)
+    fig_cluster = px.box(filtered_df, x='cluster', y='avg_salary', color='cluster', title='不同聚类群体的薪资分布（当前筛选样本）')
+    st.plotly_chart(fig_cluster, use_container_width=True)
+
 st.subheader("📋 职位明细")
 present_cols = [col for col in ['workName', 'companyName', 'workCity', 'avg_salary', 'cluster'] if col in filtered_df.columns]
 st.dataframe(filtered_df[present_cols], use_container_width=True)
