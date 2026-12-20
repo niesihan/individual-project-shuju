@@ -104,6 +104,12 @@ if selected_skills:
     filtered_df = filtered_df[filtered_df['skills'].apply(lambda x: all(s in x for s in selected_skills))]
 
 st.markdown(f"### 当前筛选结果：**{len(filtered_df)}** 条职位")
+if len(filtered_df) > 0:
+    c1, c2, c3, c4 = st.columns(4)
+    c1.metric("筛选岗位数", len(filtered_df))
+    c2.metric("平均月薪", f"¥{filtered_df['avg_salary'].mean():,.0f}")
+    c3.metric("最高月薪", f"¥{filtered_df['avg_salary'].max():,.0f}")
+    c4.metric("覆盖城市数", filtered_df['workCity'].nunique())
 col1, col2 = st.columns(2)
 with col1:
     st.subheader("技能需求 TOP10")
@@ -150,11 +156,14 @@ if len(filtered_df) >= 20:
         coefs = np.linalg.lstsq(X_const, y_np, rcond=None)[0][1:]
         res_df = pd.DataFrame({'feature': reg_features, 'coef': coefs})
         res_df['impact_pct'] = (np.exp(res_df['coef']) - 1) * 100
-        res_df = res_df.sort_values('impact_pct', ascending=False).head(10)
+        res_df = res_df.sort_values('impact_pct', ascending=False).head(8)
         fig_reg = px.bar(res_df, x='impact_pct', y='feature', orientation='h',
-                         color='impact_pct', color_continuous_scale='RdBu',
-                         title='当前筛选样本下各因素对薪资的影响（%）')
+        color='impact_pct', color_continuous_scale=['red', 'white', 'blue'],
+        title='当前筛选样本下各因素对薪资的量化影响（%）')
+        fig_reg.update_layout(yaxis={'categoryorder': 'total ascending'})
         st.plotly_chart(fig_reg, use_container_width=True)
+        top_pos = res_df.iloc[0]
+        st.info(f"建模结论：{top_pos['feature']} 对薪资正向溢价最高，约 {top_pos['impact_pct']:.1f}%。")
 
 st.markdown("**KMeans 岗位聚类薪资分布对比（当前筛选样本）**")
 if len(filtered_df) > 0 and 'cluster' in filtered_df.columns:
@@ -162,7 +171,22 @@ if len(filtered_df) > 0 and 'cluster' in filtered_df.columns:
     st.dataframe(dyn_cluster, use_container_width=True)
     fig_cluster = px.box(filtered_df, x='cluster', y='avg_salary', color='cluster', title='不同聚类群体的薪资分布（当前筛选样本）')
     st.plotly_chart(fig_cluster, use_container_width=True)
+    if len(dyn_cluster) >= 2:
+        high_c = dyn_cluster.loc[dyn_cluster['avg_salary'].idxmax()]
+        low_c = dyn_cluster.loc[dyn_cluster['avg_salary'].idxmin()]
+        st.info(
+        f"聚类画像：Cluster {int(high_c['cluster'])} 平均薪资最高（¥{high_c['avg_salary']:,.0f}），"
+        f"较最低的 Cluster {int(low_c['cluster'])}（¥{low_c['avg_salary']:,.0f}）高出约 "
+        f"{(high_c['avg_salary']/low_c['avg_salary']-1)*100:.1f}%。"
+    )
 
 st.subheader("📋 职位明细")
 present_cols = [col for col in ['workName', 'companyName', 'workCity', 'avg_salary', 'cluster'] if col in filtered_df.columns]
 st.dataframe(filtered_df[present_cols], use_container_width=True)
+csv_data = filtered_df[present_cols].to_csv(index=False).encode('utf-8-sig')
+st.download_button(
+    label="⬇️ 下载当前筛选结果 CSV",
+    data=csv_data,
+    file_name='filtered_jobs.csv',
+    mime='text/csv'
+)
