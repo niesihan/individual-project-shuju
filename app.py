@@ -137,12 +137,18 @@ with col1:
         fig1 = px.bar(skill_counts, x='出现次数', y='技能', orientation='h', color_discrete_sequence=['#1f77b4'])
         fig1.update_layout(yaxis={'categoryorder':'total ascending'})
         st.plotly_chart(fig1, use_container_width=True)
+        if len(skill_counts) > 0:
+           top3 = "、".join(skill_counts['技能'].head(3).tolist())
+           st.caption(f"结论：当前筛选样本中需求最高的三项技能为 {top3}。")       
 
 with col2:
     st.subheader("不同城市的薪资分布")
     if len(filtered_df) > 0:
         fig2 = px.box(filtered_df, x='workCity', y='avg_salary', color='workCity')
         st.plotly_chart(fig2, use_container_width=True)
+        if len(filtered_df) > 0:
+             top_city_name = filtered_df.groupby('workCity')['avg_salary'].mean().idxmax()
+             st.caption(f"结论：当前样本平均薪资最高的城市为 {top_city_name}。")
 
 st.divider()
 st.subheader("📈 深度建模分析（随筛选实时联动）")
@@ -170,7 +176,13 @@ if len(filtered_df) >= 20:
         X_np = df_reg[reg_features].astype(float).values
         y_np = df_reg['log_salary'].astype(float).values
         X_const = np.column_stack([np.ones(X_np.shape[0]), X_np])
-        coefs = np.linalg.lstsq(X_const, y_np, rcond=None)[0][1:]
+        coef_full = np.linalg.lstsq(X_const, y_np, rcond=None)[0]
+        coefs = coef_full[1:]
+        y_pred = X_const @ coef_full
+        ss_res = np.sum((y_np - y_pred) ** 2)
+        ss_tot = np.sum((y_np - np.mean(y_np)) ** 2)
+        r2 = 1 - ss_res / ss_tot if ss_tot > 0 else 0
+
         res_df = pd.DataFrame({'feature': reg_features, 'coef': coefs})
         res_df['impact_pct'] = (np.exp(res_df['coef']) - 1) * 100
         res_df = res_df.sort_values('impact_pct', ascending=False).head(8)
@@ -180,7 +192,11 @@ if len(filtered_df) >= 20:
         fig_reg.update_layout(yaxis={'categoryorder': 'total ascending'})
         st.plotly_chart(fig_reg, use_container_width=True)
         top_pos = res_df.iloc[0]
-        st.info(f"建模结论：{top_pos['feature']} 对薪资正向溢价最高，约 {top_pos['impact_pct']:.1f}%。")
+        st.info(
+        f"建模结论：{top_pos['feature']} 对薪资正向溢价最高，约 {top_pos['impact_pct']:.1f}%；"
+        f"模型 R² = {r2:.3f}（样本 n={len(y_np)}），说明当前特征解释了约 {r2*100:.1f}% 的对数薪资差异。"
+)
+        st.caption("说明：回归结果反映控制变量后的统计关联，不代表严格因果关系；受公开招聘信息限制，未观测因素可能带来估计偏差。")
         with st.expander("查看回归模型详细系数表"):
           st.dataframe(res_df, use_container_width=True)
 
