@@ -6,8 +6,16 @@ import ast
 from pathlib import Path
 
 st.set_page_config(page_title="数据分析岗求职导航看板", layout="wide")
-st.title("📊 数据分析岗求职导航看板")
-st.markdown("基于真实招聘数据的技能与薪资深度分析与建模（省份→城市两级联动）")
+st.markdown("""
+<style>
+.main { background-color: #F6F7FB; }
+h1, h2, h3 { color: #1B2A4A; }
+[data-testid="stMetricValue"] { color: #1B2A4A; }
+[data-testid="stMetricLabel"] { color: #5A6C8A; }
+</style>
+""", unsafe_allow_html=True)
+st.title("📊 数据分析岗技能溢价与城市薪资图谱")
+st.markdown("覆盖全国 40 城 3000 条招聘样本｜省份→城市两级下钻｜多元回归 + KMeans 聚类建模")
 
 DATA_PATH = Path(__file__).resolve().parent / "data" / "cleaned_jobs.csv"
 
@@ -64,9 +72,12 @@ def load_data():
     return df
 
 df = load_data()
-st.sidebar.header("🔍 多维联动筛选")
+st.markdown("### 🔍 多维联动筛选")
+f_col1, f_col2, f_col3 = st.columns(3)
+
 province_list = sorted(PROVINCE_TO_CITIES.keys())
-selected_provinces = st.sidebar.multiselect("① 选择省份", options=province_list)
+with f_col1:
+    selected_provinces = st.multiselect("① 选择省份", options=province_list)
 
 if selected_provinces:
     available_cities = sorted(set(
@@ -74,20 +85,26 @@ if selected_provinces:
     ) | set(df[df['province'].isin(selected_provinces)]['workCity'].dropna().unique()))
 else:
     available_cities = sorted(set(df['workCity'].dropna().unique()) | set(CITY_TO_PROVINCE.keys()))
-selected_cities = st.sidebar.multiselect("② 选择城市", options=available_cities)
+with f_col2:
+    selected_cities = st.multiselect("② 选择城市", options=available_cities)
 
 edu_list = sorted(df['education'].dropna().unique()) if 'education' in df.columns else []
-selected_edu = st.sidebar.multiselect("③ 选择学历", options=edu_list)
+with f_col3:
+    selected_edu = st.multiselect("③ 选择学历", options=edu_list)
 
+f_col4, f_col5, f_col6 = st.columns(3)
 min_sal = int(df['avg_salary'].min())
 max_sal = int(df['avg_salary'].max())
-salary_range = st.sidebar.slider("④ 月均薪资范围 (元)", min_value=min_sal, max_value=max_sal, value=(min_sal, max_sal), step=1000)
+with f_col4:
+    salary_range = st.slider("④ 月均薪资范围 (元)", min_value=min_sal, max_value=max_sal, value=(min_sal, max_sal), step=1000)
 
 job_types = ["实习", "初级", "高级", "专家", "产品", "BI", "金融", "运营"]
-selected_types = st.sidebar.multiselect("⑤ 岗位类型关键词", options=job_types)
+with f_col5:
+    selected_types = st.multiselect("⑤ 岗位类型关键词", options=job_types)
 
 all_unique_skills = ["SQL", "Python", "Excel", "Tableau", "Power BI", "机器学习", "统计学"]
-selected_skills = st.sidebar.multiselect("⑥ 必须包含的技能", options=all_unique_skills)
+with f_col6:
+    selected_skills = st.multiselect("⑥ 必须包含的技能", options=all_unique_skills)
 
 filtered_df = df.copy()
 if selected_provinces:
