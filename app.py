@@ -1,213 +1,101 @@
-"""数据分析岗求职导航看板。"""
-
+import streamlit as st
+import pandas as pd
+import plotly.express as px
 import ast
 from pathlib import Path
 
-import pandas as pd
-import plotly.express as px
-import streamlit as st
+st.set_page_config(page_title="数据分析岗求职导航看板", layout="wide")
+st.title("📊 数据分析岗求职导航看板")
+st.markdown("基于真实招聘数据的技能与薪资可视化分析")
 
 DATA_PATH = Path(__file__).resolve().parent / "data" / "cleaned_jobs.csv"
-DETAIL_COLS = ["workName", "companyName", "workCity", "avg_salary"]
-EDU_LEVELS = ["硕士优先", "本科及以上", "大专及以上", "学历不限", "博士", "硕士", "本科", "大专"]
-EMPTY_COLUMNS = [
-    "workName",
-    "companyName",
-    "workCity",
-    "salary",
-    "job_desc",
-    "avg_salary",
-    "skills",
-    "education",
-]
-CHART_FONT = "Microsoft YaHei, SimHei, Arial, sans-serif"
-
-st.set_page_config(page_title="数据分析岗求职导航看板", layout="wide")
-
-
-def parse_skills(value):
-    """把 CSV 里的列表文本还原成技能列表。缺失或解析失败时返回空列表。"""
-    if isinstance(value, list):
-        return [str(item).strip() for item in value if str(item).strip()]
-    if value is None or (isinstance(value, float) and pd.isna(value)):
-        return []
-    text = str(value).strip()
-    if not text or text.lower() == "nan":
-        return []
-    try:
-        parsed = ast.literal_eval(text)
-    except (ValueError, SyntaxError):
-        return []
-    if not isinstance(parsed, (list, tuple)):
-        return []
-    return [str(item).strip() for item in parsed if str(item).strip()]
-
-
-def extract_education(value):
-    if value is None or (isinstance(value, float) and pd.isna(value)):
-        return pd.NA
-    text = str(value).strip()
-    if not text or text.lower() == "nan":
-        return pd.NA
-    for level in EDU_LEVELS:
-        if level in text:
-            return level
-    return pd.NA
-
-
-def blank_to_na(series):
-    return series.replace(r"^\s*$", pd.NA, regex=True)
-
 
 @st.cache_data
-def load_jobs(csv_path: str) -> pd.DataFrame:
-    path = Path(csv_path)
-    if not path.exists():
-        return pd.DataFrame(columns=EMPTY_COLUMNS)
-    try:
-        df = pd.read_csv(path, encoding="utf-8-sig")
-    except pd.errors.EmptyDataError:
-        return pd.DataFrame(columns=EMPTY_COLUMNS)
-    except UnicodeDecodeError:
-        df = pd.read_csv(path, encoding="utf-8")
-
-    if df.empty:
-        return pd.DataFrame(columns=EMPTY_COLUMNS)
-
-    if "avg_salary" in df.columns:
-        df["avg_salary"] = pd.to_numeric(df["avg_salary"], errors="coerce")
-    else:
-        df["avg_salary"] = pd.NA
-
-    for col in ("workName", "companyName", "workCity", "job_desc"):
-        if col not in df.columns:
-            df[col] = pd.NA
-        else:
-            df[col] = blank_to_na(df[col])
-
-    if "education" not in df.columns:
-        df["education"] = df["job_desc"].map(extract_education)
-    else:
-        df["education"] = blank_to_na(df["education"])
-
-    if "skills" not in df.columns:
-        df["skills"] = ""
-
+def load_data():
+    df = pd.read_csv(DATA_PATH)
+    if 'skills' in df.columns:
+        df['skills'] = df['skills'].apply(
+            lambda x: ast.literal_eval(x) if isinstance(x, str) and x.startswith('[') else []
+        )
     return df
 
+try:
+    df = load_data()
+except Exception as e:
+    st.error(f"数据加载失败：{e}")
+    st.stop()
 
-def skill_counts(df: pd.DataFrame) -> pd.Series:
-    if df.empty or "skills" not in df.columns:
-        return pd.Series(dtype="int64")
-    exploded = df["skills"].map(parse_skills).explode().dropna()
-    exploded = exploded.astype(str).str.strip()
-    exploded = exploded[exploded.ne("") & exploded.str.lower().ne("nan")]
-    if exploded.empty:
-        return pd.Series(dtype="int64")
-    return exploded.value_counts().head(10)
+# 侧边栏筛选
+st.sidebar.header("筛选条件")
+city_list = df['workCity'].dropna().unique() if 'workCity' in df.columns else []
+city = st.sidebar.multiselect("选择城市", options=city_list)
 
+edu_list = df['education'].dropna().unique() if 'education' in df.columns else []
+edu = st.sidebar.multiselect("选择学历", options=edu_list)
 
-def render_skill_chart(df: pd.DataFrame) -> None:
-    counts = skill_counts(df)
-    if counts.empty:
-        st.info("当前筛选下没有可统计的技能。")
-        return
-    chart_df = counts.sort_values(ascending=True).rename("岗位数").reset_index()
-    chart_df.columns = ["技能", "岗位数"]
-    fig = px.bar(
-        chart_df,
-        x="岗位数",
-        y="技能",
-        orientation="h",
-        title="技能需求 TOP10",
-        text="岗位数",
-    )
-    fig.update_traces(marker_color="#2F6FED", textposition="outside", cliponaxis=False)
-    fig.update_layout(
-        font={"family": CHART_FONT},
-        margin={"l": 10, "r": 40, "t": 50, "b": 10},
-        height=480,
-        xaxis_title="出现次数",
-        yaxis_title="",
-        showlegend=False,
-    )
-    st.plotly_chart(fig, width="stretch")
+filtered_df = df.copy()
+if city:
+    filtered_df = filtered_df[filtered_df['workCity'].isin(city)]
+if edu:
+    filtered_df = filtered_df[filtered_df['education'].isin(edu)]
 
+st.markdown(f"**当前筛选结果：{len(filtered_df)} 条职位**")
 
-def render_salary_chart(df: pd.DataFrame) -> None:
-    if df.empty or "workCity" not in df.columns or "avg_salary" not in df.columns:
-        st.info("当前筛选下没有可绘制的薪资数据。")
-        return
-    box_df = df.dropna(subset=["workCity", "avg_salary"])
-    if box_df.empty:
-        st.info("当前筛选下没有可绘制的薪资数据。")
-        return
-    fig = px.box(
-        box_df,
-        x="workCity",
-        y="avg_salary",
-        title="不同城市的薪资分布",
-        points=False,
-    )
-    fig.update_traces(marker_color="#2F6FED", line_color="#1D4ED8")
-    fig.update_layout(
-        font={"family": CHART_FONT},
-        margin={"l": 10, "r": 10, "t": 50, "b": 10},
-        height=480,
-        xaxis_title="城市",
-        yaxis_title="月均薪资（元）",
-        showlegend=False,
-    )
-    st.plotly_chart(fig, width="stretch")
+# ================= 原有核心可视化 =================
+col1, col2 = st.columns(2)
 
+with col1:
+    st.subheader("技能需求 TOP10")
+    if 'skills' in filtered_df.columns:
+        all_skills = filtered_df['skills'].explode().dropna()
+        skill_counts = all_skills.value_counts().head(10).reset_index()
+        skill_counts.columns = ['技能', '出现次数']
+        fig1 = px.bar(skill_counts, x='出现次数', y='技能', orientation='h', color_discrete_sequence=['#1f77b4'])
+        fig1.update_layout(yaxis={'categoryorder':'total ascending'})
+        st.plotly_chart(fig1, use_container_width=True)
 
-def main() -> None:
-    st.title("数据分析岗求职导航看板")
-
-    if not DATA_PATH.exists():
-        st.error("找不到数据文件 data/cleaned_jobs.csv，请先运行清洗脚本。")
-        st.stop()
-
-    df = load_jobs(str(DATA_PATH))
-    if df.empty:
-        st.warning("清洗后的数据是空的，暂时无法展示看板。")
-        st.stop()
-
-    cities = sorted(df["workCity"].dropna().astype(str).unique().tolist())
-    educations = sorted(df["education"].dropna().astype(str).unique().tolist())
-
-    st.sidebar.header("筛选条件")
-    if cities:
-        selected_cities = st.sidebar.multiselect("选择城市", cities, default=cities)
+with col2:
+    st.subheader("不同城市的薪资分布")
+    if 'avg_salary' in filtered_df.columns:
+        fig2 = px.box(filtered_df, x='workCity', y='avg_salary', color='workCity')
+        st.plotly_chart(fig2, use_container_width=True)
     else:
-        st.sidebar.warning("城市列没有可用选项。")
-        selected_cities = []
+        st.warning("未找到 avg_salary 字段")
 
-    if educations:
-        selected_educations = st.sidebar.multiselect("选择学历", educations, default=educations)
-    else:
-        st.sidebar.warning("学历列没有可用选项。")
-        selected_educations = []
+# ================= 新增：深度建模分析 =================
+st.divider()
+st.subheader("📈 深度建模分析")
 
-    filtered = df[
-        df["workCity"].astype(str).isin(selected_cities)
-        & df["education"].astype(str).isin(selected_educations)
-    ].copy()
+model_file = Path(__file__).resolve().parent / "data" / "model_coefficients.csv"
+cluster_file = Path(__file__).resolve().parent / "data" / "cluster_summary.csv"
 
-    st.caption("当前筛选结果：{} 条职位".format(len(filtered)))
+try:
+    model_df = pd.read_csv(model_file)
+    fig_model = px.bar(
+        model_df.sort_values('impact_pct'),
+        x='impact_pct',
+        y='feature',
+        orientation='h',
+        color='impact_pct',
+        color_continuous_scale='RdBu',
+        title='各因素对薪资的量化影响（%）'
+    )
+    st.plotly_chart(fig_model, use_container_width=True)
+except Exception as e:
+    st.warning(f"建模结果暂未生成: {e}")
 
-    col1, col2 = st.columns(2)
-    with col1:
-        render_skill_chart(filtered)
-    with col2:
-        render_salary_chart(filtered)
+try:
+    cluster_df = pd.read_csv(cluster_file)
+    st.subheader("KMeans 岗位聚类薪资分布对比")
+    st.dataframe(cluster_df, use_container_width=True)
+    
+    if 'cluster' in filtered_df.columns:
+        fig_cluster = px.box(filtered_df, x='cluster', y='avg_salary', color='cluster', title='不同聚类群体的薪资分布')
+        st.plotly_chart(fig_cluster, use_container_width=True)
+except Exception as e:
+    st.warning(f"聚类结果暂未生成: {e}")
 
-    st.subheader("职位明细")
-    if filtered.empty:
-        st.info("当前筛选条件下没有职位，请在左侧重新选择城市或学历。")
-    present_cols = [col for col in DETAIL_COLS if col in filtered.columns]
-    st.dataframe(filtered[present_cols], width="stretch", hide_index=True)
-
-
-if __name__ == "__main__":
-    main()
+# ================= 底部明细表 =================
+st.subheader("📋 职位明细")
+present_cols = [col for col in ['workName', 'companyName', 'workCity', 'avg_salary', 'cluster'] if col in filtered_df.columns]
+st.dataframe(filtered_df[present_cols], use_container_width=True)
