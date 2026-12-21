@@ -92,7 +92,7 @@ edu_list = sorted(df['education'].dropna().unique()) if 'education' in df.column
 with f_col3:
     selected_edu = st.multiselect("③ 选择学历", options=edu_list)
 
-f_col4, f_col5, f_col6 = st.columns(3)
+f_col4, f_col5 = st.columns(2)
 min_sal = int(df['avg_salary'].min())
 max_sal = int(df['avg_salary'].max())
 with f_col4:
@@ -103,9 +103,6 @@ with f_col5:
     selected_types = st.multiselect("⑤ 岗位类型关键词", options=job_types)
 
 all_unique_skills = ["SQL", "Python", "Excel", "Tableau", "Power BI", "机器学习", "统计学"]
-with f_col6:
-    selected_skills = st.multiselect("⑥ 必须包含的技能", options=all_unique_skills)
-
 filtered_df = df.copy()
 if selected_provinces:
     filtered_df = filtered_df[filtered_df['province'].isin(selected_provinces)]
@@ -117,8 +114,7 @@ filtered_df = filtered_df[(filtered_df['avg_salary'] >= salary_range[0]) & (filt
 if selected_types:
     pattern = "|".join(selected_types)
     filtered_df = filtered_df[filtered_df['workName'].str.contains(pattern, na=False)]
-if selected_skills:
-    filtered_df = filtered_df[filtered_df['skills'].apply(lambda x: all(s in x for s in selected_skills))]
+
 
 st.markdown(f"### 当前筛选结果：**{len(filtered_df)}** 条职位")
 if len(filtered_df) > 0:
