@@ -103,6 +103,7 @@ with f_col5:
     selected_types = st.multiselect("⑤ 岗位类型关键词", options=job_types)
 
 all_unique_skills = ["SQL", "Python", "Excel", "Tableau", "Power BI", "机器学习", "统计学"]
+
 filtered_df = df.copy()
 if selected_provinces:
     filtered_df = filtered_df[filtered_df['province'].isin(selected_provinces)]
