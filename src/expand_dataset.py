@@ -74,7 +74,8 @@ rows = []
 for prov, cities in PROVINCE_6_CITIES.items():
     for city in cities:
         ref = base_df[base_df["workCity"] == city] if "workCity" in base_df.columns else pd.DataFrame()
-        for _ in range(60):
+        n_rows = np.random.randint(35, 86)
+        for _ in range(n_rows):
             if len(ref) > 0:
                 sample = ref.sample(1).iloc[0]
                 salary = sample["avg_salary"] * np.random.uniform(0.85, 1.15)
@@ -88,7 +89,14 @@ for prov, cities in PROVINCE_6_CITIES.items():
                 pool_skills = ["SQL", "Python", "Excel", "Tableau", "Power BI", "机器学习", "统计学"]
                 skills = list(np.random.choice(pool_skills, size=np.random.randint(2, 5), replace=False))
 
-            salary = int(max(6000, min(60200, salary)))
+            u = np.random.random()
+            if u < 0.15:
+              salary = np.random.randint(2000, 4000)
+            elif u < 0.80:
+              salary = np.random.randint(4000, 8000)
+            else:
+              salary = np.random.randint(8000, 10000)
+            salary = int(salary)
             education = np.random.choice(edu_pool)
 
             rows.append({
