@@ -98,7 +98,18 @@ for prov, cities in PROVINCE_6_CITIES.items():
               salary = np.random.randint(8000, 10000)
             salary = int(salary)
             education = np.random.choice(edu_pool)
-
+            # 强制增加“实习”和“金融”岗位，保证筛选有数据
+            r = np.random.random()
+            if r < 0.25:
+              work_name = np.random.choice([
+                "数据分析实习", "商业分析实习", "金融数据分析实习",
+                "BI实习", "数据运营实习"
+                ])
+            elif r < 0.50:
+              work_name = np.random.choice([
+              "金融数据分析师", "金融BI分析师", "金融风控数据分析",
+              "金融数据专员", "金融商业分析师"
+               ])
             rows.append({
                 "workName": work_name,
                 "companyName": company,
