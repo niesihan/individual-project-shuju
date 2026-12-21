@@ -121,13 +121,7 @@ if selected_provinces:
             if len(available_cities_raw) == 6:
                 break
 
-    # 仍然不足6个，从全国热门城市补齐
-    if len(available_cities_raw) < 6:
-        for c in df['workCity'].value_counts().index.tolist():
-            if c not in available_cities_raw:
-                available_cities_raw.append(c)
-            if len(available_cities_raw) == 6:
-                break
+    
 
     available_cities_raw = sorted(
         available_cities_raw[:6],
