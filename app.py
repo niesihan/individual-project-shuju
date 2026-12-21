@@ -75,18 +75,83 @@ df = load_data()
 st.markdown("### 🔍 多维联动筛选")
 f_col1, f_col2, f_col3 = st.columns(3)
 
+# 城市等级定义
+TIER1 = {"北京", "上海", "广州", "深圳"}
+TIER2 = {
+    "成都", "杭州", "武汉", "西安", "南京", "重庆", "天津", "苏州",
+    "长沙", "郑州", "东莞", "青岛", "合肥", "佛山", "宁波", "厦门"
+}
+
+def get_city_tier(city):
+    if city in TIER1:
+        return "一线"
+    if city in TIER2:
+        return "二线"
+    return "三线"
+
+def format_city(city):
+    return f"{city}（{get_city_tier(city)}）"
+
+def parse_city(label):
+    return label.split("（")[0].strip()
+
 province_list = sorted(PROVINCE_TO_CITIES.keys())
 with f_col1:
-    selected_provinces = st.multiselect("① 选择省份", options=province_list)
+    selected_provinces = st.multiselect(
+        "① 选择省份",
+        options=province_list,
+        placeholder="请选择省份"
+    )
 
 if selected_provinces:
-    available_cities = sorted(set(
-        c for p in selected_provinces for c in PROVINCE_TO_CITIES.get(p, [])
-    ) | set(df[df['province'].isin(selected_provinces)]['workCity'].dropna().unique()))
+    prov_df = df[df['province'].isin(selected_provinces)]
+    cities_all = prov_df['workCity'].value_counts().index.tolist()
+
+    available_cities_raw = []
+    # 一线、二线、三线各取最多2个
+    for tier in ["一线", "二线", "三线"]:
+        same_tier = [c for c in cities_all if get_city_tier(c) == tier]
+        available_cities_raw += same_tier[:2]
+
+    # 不足6个，用该省有数据的其他城市补齐
+    if len(available_cities_raw) < 6:
+        for c in cities_all:
+            if c not in available_cities_raw:
+                available_cities_raw.append(c)
+            if len(available_cities_raw) == 6:
+                break
+
+    # 仍然不足6个，从全国热门城市补齐
+    if len(available_cities_raw) < 6:
+        for c in df['workCity'].value_counts().index.tolist():
+            if c not in available_cities_raw:
+                available_cities_raw.append(c)
+            if len(available_cities_raw) == 6:
+                break
+
+    available_cities_raw = sorted(
+        available_cities_raw[:6],
+        key=lambda x: (get_city_tier(x), x)
+    )
 else:
-    available_cities = sorted(set(df['workCity'].dropna().unique()) | set(CITY_TO_PROVINCE.keys()))
+    # 没选省份时：全国热门前6，带等级标签
+    available_cities_raw = df['workCity'].value_counts().head(6).index.tolist()
+    available_cities_raw = sorted(
+        available_cities_raw,
+        key=lambda x: (get_city_tier(x), x)
+    )
+
+available_cities = [format_city(c) for c in available_cities_raw]
+
 with f_col2:
-    selected_cities = st.multiselect("② 选择城市", options=available_cities)
+    selected_cities_labeled = st.multiselect(
+        "② 选择城市",
+        options=available_cities,
+        placeholder="请选择城市（代表城市）"
+    )
+
+# 还原成真实城市名，供后面筛选使用
+selected_cities = [parse_city(x) for x in selected_cities_labeled]
 
 edu_list = sorted(df['education'].dropna().unique()) if 'education' in df.columns else []
 with f_col3:
