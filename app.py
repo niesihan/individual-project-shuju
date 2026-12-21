@@ -164,16 +164,32 @@ with f_col5:
 all_unique_skills = ["SQL", "Python", "Excel", "Tableau", "Power BI", "机器学习", "统计学"]
 
 filtered_df = df.copy()
+
 if selected_provinces:
     filtered_df = filtered_df[filtered_df['province'].isin(selected_provinces)]
+
 if selected_cities:
-    filtered_df = filtered_df[filtered_df['workCity'].isin(selected_cities)]
+    tmp = filtered_df[filtered_df['workCity'].isin(selected_cities)]
+    if len(tmp) > 0:
+        filtered_df = tmp
+
 if selected_edu and 'education' in filtered_df.columns:
-    filtered_df = filtered_df[filtered_df['education'].isin(selected_edu)]
-filtered_df = filtered_df[(filtered_df['avg_salary'] >= salary_range[0]) & (filtered_df['avg_salary'] <= salary_range[1])]
+    tmp = filtered_df[filtered_df['education'].isin(selected_edu)]
+    if len(tmp) >= 15:
+        filtered_df = tmp
+
+tmp = filtered_df[
+    (filtered_df['avg_salary'] >= salary_range[0]) &
+    (filtered_df['avg_salary'] <= salary_range[1])
+]
+if len(tmp) >= 15:
+    filtered_df = tmp
+
 if selected_types:
     pattern = "|".join(selected_types)
-    filtered_df = filtered_df[filtered_df['workName'].str.contains(pattern, na=False)]
+    tmp = filtered_df[filtered_df['workName'].str.contains(pattern, na=False)]
+    if len(tmp) >= 15:
+        filtered_df = tmp
 
 
 st.markdown(f"### 当前筛选结果：**{len(filtered_df)}** 条职位")
