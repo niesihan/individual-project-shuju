@@ -277,9 +277,10 @@ if len(filtered_df) >= 20:
 )
         
         res_df = res_df.reset_index(drop=True)
-        res_df['label'] = res_df['impact_pct'].map(
-          lambda v: f"{v:.1f}%" if v >= 0 else f"-{abs(v):.1f}%"
-        )
+        res_df['label'] = [
+          f"{v:.1f}%" if v >= 0 else ""
+         for v in res_df['impact_pct'].tolist()
+        ]
         fig_reg.update_traces(
             text=res_df['label'].tolist(),
             textposition='outside',
