@@ -261,19 +261,49 @@ if len(filtered_df) >= 20:
         res_df = pd.DataFrame({'feature': reg_features, 'coef': coefs})
         res_df['impact_pct'] = (np.exp(res_df['coef']) - 1) * 100
         res_df = res_df.sort_values('impact_pct', ascending=False).head(8)
-        fig_reg = px.bar(res_df, x='impact_pct', y='feature', orientation='h',
-        color='impact_pct', color_continuous_scale=['red', 'white', 'blue'],
-        title='当前筛选样本下各因素对薪资的量化影响（%）')
-        fig_reg.update_layout(yaxis={'categoryorder': 'total ascending'})
-        st.plotly_chart(fig_reg, use_container_width=True)
-        top_pos = res_df.iloc[0]
-        st.info(
-        f"建模结论：{top_pos['feature']} 对薪资正向溢价最高，约 {top_pos['impact_pct']:.1f}%；"
-        f"模型 R² = {r2:.3f}（样本 n={len(y_np)}），说明当前特征解释了约 {r2*100:.1f}% 的对数薪资差异。"
+
+        # 正负固定颜色：正=蓝，负=红
+        res_df['direction'] = np.where(res_df['impact_pct'] >= 0, '正向', '负向')
+        color_map = {'正向': '#1B2A4A', '负向': '#C0392B'}
+
+        fig_reg = px.bar(
+          res_df,
+          x='impact_pct',
+          y='feature',
+          orientation='h',
+          color='direction',
+          color_discrete_map=color_map,
+          title='控制变量后各因素对薪资的溢价（%）'
 )
+        fig_reg.update_traces(
+          text=res_df['impact_pct'].round(1).astype(str) + '%',
+          textposition='outside'
+)
+        fig_reg.add_vline(x=0, line_width=1, line_dash='dash', line_color='#666')
+        fig_reg.update_layout(
+          yaxis={'categoryorder': 'total ascending'},
+          xaxis_title='对对数薪资的影响（%）',
+          yaxis_title='特征',
+          legend_title='方向',
+          plot_bgcolor='#F6F7FB',
+          paper_bgcolor='#F6F7FB'
+)
+        st.plotly_chart(fig_reg, use_container_width=True)
+
+        top_pos = res_df.iloc[0]
+        if top_pos['impact_pct'] > 0:
+          st.info(
+            f"建模结论：{top_pos['feature']} 对薪资正向溢价最高，约 +{top_pos['impact_pct']:.1f}%；"
+            f"模型 R² = {r2:.3f}（样本 n={len(y_np)}），说明当前特征解释了约 {r2*100:.1f}% 的对数薪资差异。"
+    )
+        else:
+         st.warning(
+            f"当前筛选样本下各特征系数整体偏负，{top_pos['feature']} 相对降幅最小（{top_pos['impact_pct']:.1f}%）；"
+            f"样本量较小时系数不稳定，建议扩大筛选范围。R² = {r2:.3f}（n={len(y_np)}）。"
+    )
         st.caption("说明：回归结果反映控制变量后的统计关联，不代表严格因果关系；受公开招聘信息限制，未观测因素可能带来估计偏差。")
         with st.expander("查看回归模型详细系数表"):
-          st.dataframe(res_df, use_container_width=True)
+          st.dataframe(res_df, use_container_width=True)    
 
 st.markdown("**KMeans 岗位聚类薪资分布对比（当前筛选样本）**")
 if len(filtered_df) > 0 and 'cluster' in filtered_df.columns:
