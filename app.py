@@ -296,6 +296,7 @@ if len(filtered_df) >= 20:
           paper_bgcolor='#F6F7FB',
           xaxis=dict(range=[-5, max(res_df['impact_pct'].max() * 1.15, 10)])
         )
+        st.write(res_df[['feature', 'impact_pct', 'label']])
         st.plotly_chart(fig_reg, use_container_width=True)
 
         top_pos = res_df.iloc[0]
