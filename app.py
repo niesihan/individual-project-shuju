@@ -276,9 +276,14 @@ if len(filtered_df) >= 20:
           title='控制变量后各因素对薪资的溢价（%）'
 )
         
+        labels = [
+    f"{v:.1f}%" if v >= 0 else f"-{abs(v):.1f}%"
+    for v in res_df['impact_pct']
+]
         fig_reg.update_traces(
-    text=[f"{v:.1f}%" if v >= 0 else f"-{abs(v):.1f}%" for v in res_df['impact_pct']],
-    textposition='outside'
+    text=labels,
+    textposition='outside',
+    cliponaxis=False
 )
         fig_reg.add_vline(x=0, line_width=1, line_dash='dash', line_color='#666')
         fig_reg.update_layout(
