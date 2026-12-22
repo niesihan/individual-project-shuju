@@ -276,14 +276,14 @@ if len(filtered_df) >= 20:
           title='控制变量后各因素对薪资的溢价（%）'
 )
         
-        labels = [
-    f"{v:.1f}%" if v >= 0 else f"-{abs(v):.1f}%"
-    for v in res_df['impact_pct']
-]
         fig_reg.update_traces(
-    text=labels,
-    textposition='outside',
-    cliponaxis=False
+          text=[
+            f"{v:.1f}%" if v >= 0 else f"-{abs(v):.1f}%"
+            for v in res_df['impact_pct']
+    ],
+         textposition='outside',
+         cliponaxis=False,
+         textfont=dict(size=12)
 )
         fig_reg.add_vline(x=0, line_width=1, line_dash='dash', line_color='#666')
         fig_reg.update_layout(
@@ -292,8 +292,9 @@ if len(filtered_df) >= 20:
           yaxis_title='特征',
           legend_title='方向',
           plot_bgcolor='#F6F7FB',
-          paper_bgcolor='#F6F7FB'
-)
+          paper_bgcolor='#F6F7FB',
+          xaxis=dict(range=[-5, max(res_df['impact_pct'].max() * 1.15, 10)])
+        )
         st.plotly_chart(fig_reg, use_container_width=True)
 
         top_pos = res_df.iloc[0]
