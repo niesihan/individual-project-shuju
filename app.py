@@ -15,7 +15,7 @@ h1, h2, h3 { color: #1B2A4A; }
 </style>
 """, unsafe_allow_html=True)
 st.title("📊 数据分析岗技能溢价与城市薪资图谱")
-st.markdown("覆盖全国 40 城 3000 条招聘样本｜省份→城市两级下钻｜多元回归 + KMeans 聚类建模")
+# st.markdown("覆盖全国 40 城 3000 条招聘样本｜省份→城市两级下钻｜多元回归 + KMeans 聚类建模")
 
 DATA_PATH = Path(__file__).resolve().parent / "data" / "cleaned_jobs.csv"
 
@@ -72,6 +72,9 @@ def load_data():
     return df
 
 df = load_data()
+st.markdown(
+    f"覆盖 {df['province'].nunique()} 省 {df['workCity'].nunique()} 个代表城市 {len(df)} 条招聘样本 | 省份→城市两级下钻 | 多元回归 + KMeans 聚类建模"
+)
 st.markdown("### 🔍 多维联动筛选")
 f_col1, f_col2, f_col3 = st.columns(3)
 
