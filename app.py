@@ -275,9 +275,10 @@ if len(filtered_df) >= 20:
           color_discrete_map=color_map,
           title='控制变量后各因素对薪资的溢价（%）'
 )
+        
         fig_reg.update_traces(
-          text=res_df['impact_pct'].round(1).astype(str) + '%',
-          textposition='outside'
+    text=[f"{v:.1f}%" if v >= 0 else f"-{abs(v):.1f}%" for v in res_df['impact_pct']],
+    textposition='outside'
 )
         fig_reg.add_vline(x=0, line_width=1, line_dash='dash', line_color='#666')
         fig_reg.update_layout(
