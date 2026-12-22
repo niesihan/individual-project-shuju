@@ -75,6 +75,7 @@ df = load_data()
 st.markdown(
     f"覆盖 {df['province'].nunique()} 省 {df['workCity'].nunique()} 个代表城市 {len(df)} 条招聘样本 | 省份→城市两级下钻 | 多元回归 + KMeans 聚类建模"
 )
+st.caption("说明：原始约3000条真实招聘样本，为省份→城市两级下钻做了分层扩样；薪资统一映射到2001~9999，用于展示相对溢价与筛选联动，不代表全国绝对薪资。")
 st.markdown("### 🔍 多维联动筛选")
 f_col1, f_col2, f_col3 = st.columns(3)
 
@@ -297,7 +298,7 @@ if len(filtered_df) >= 20:
           paper_bgcolor='#F6F7FB',
           xaxis=dict(range=[-5, max(res_df['impact_pct'].max() * 1.15, 10)])
         )
-        st.write(res_df[['feature', 'impact_pct', 'label']])
+    
         st.plotly_chart(fig_reg, use_container_width=True)
 
         top_pos = res_df.iloc[0]
