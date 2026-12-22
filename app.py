@@ -281,7 +281,7 @@ if len(filtered_df) >= 20:
           lambda v: f"{v:.1f}%" if v >= 0 else f"-{abs(v):.1f}%"
         )
         fig_reg.update_traces(
-            text=list(res_df['label']),
+            text=res_df['label'].tolist(),
             textposition='outside',
             cliponaxis=False
         )
